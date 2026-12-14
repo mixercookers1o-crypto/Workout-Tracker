@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Hybrid Anchor Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 100px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(8px);
+      padding: 10px 16px; border-bottom: 1px solid var(--card2);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    h1 { font-size: 1rem; margin: 0; font-weight: 800; white-space: nowrap; }
+    .unit-btn { background: var(--card2); color: var(--accent); border: none; padding: 6px 10px; border-radius: 8px; font-weight: 700; font-size: .75rem; cursor: pointer; white-space: nowrap; }
+    .prog-bar {
+      background: #131c31; padding: 8px 16px; border-bottom: 1px solid var(--card2);
+      display: flex; gap: 6px; align-items: center;
+    }
+    .prog-select {
+      flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--card2);
+      padding: 7px 10px; border-radius: 9px; font-size: .84rem; font-weight: 700;
+    }
+    .prog-btn {
+      background: var(--card2); color: var(--text); border: none;
+      padding: 7px 10px; border-radius: 9px; font-size: .76rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .tabs { display: flex; gap: 6px; padding: 10px 16px; overflow-x: auto; background: var(--bg); align-items: center; }
+    .tab { flex: 1; min-width: 72px; padding: 9px 8px; border-radius: 10px; border: 1px solid var(--card2); background: var(--card); color: var(--muted); font-weight: 600; font-size: .8rem; cursor: pointer; text-align: center; white-space: nowrap; }
+    .tab.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
+    .tab.add-tab { flex: 0 0 auto; min-width: 44px; border-style: dashed; color: var(--accent); font-weight: 800; }
+    .container { padding: 8px 16px; max-width: 640px; margin: 0 auto; }
+    .session-meta { background: var(--card); padding: 12px 14px; border-radius: 12px; margin-bottom: 14px; border-left: 4px solid var(--accent); display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .session-meta h2 { margin: 0 0 4px; font-size: .98rem; }
+    .session-meta p { margin: 0; font-size: .8rem; color: var(--muted); }
+    .ex-card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.05); }
+    .ex-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .badge { display: inline-block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 6px; font-weight: 700; margin-bottom: 4px; }
+    .badge.hyp { background: rgba(56,189,248,0.18); color: var(--accent); }
+    .badge.kb { background: rgba(245,158,11,0.18); color: var(--amber); }
+    .ex-title { font-size: .98rem; font-weight: 700; margin: 0; }
+    .ex-cue { font-size: .78rem; color: var(--muted); margin: 4px 0 8px; }
+    .ex-actions { display: flex; gap: 5px; flex-shrink: 0; }
+    .icon-btn { background: var(--card2); color: var(--text); border: none; border-radius: 8px; padding: 5px 8px; font-size: .74rem; font-weight: 600; cursor: pointer; }
+    .ex-unit-btn { background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); border-radius: 8px; padding: 5px 7px; font-size: .72rem; font-weight: 800; cursor: pointer; }
+    .note-box { width: 100%; background: rgba(15,23,42,0.65); border: 1px solid var(--card2); color: var(--text); padding: 7px 9px; border-radius: 8px; font-size: .8rem; margin-bottom: 9px; resize: vertical; min-height: 36px; }
+    .last-log { font-size: .74rem; color: var(--accent); background: rgba(56,189,248,0.08); padding: 5px 9px; border-radius: 7px; margin-bottom: 9px; display: inline-block; }
+    .set-row { display: grid; grid-template-columns: 36px 1fr 1fr 0.8fr 38px; gap: 6px; align-items: center; margin-bottom: 7px; }
+    .set-num { font-size: .78rem; color: var(--muted); font-weight: 600; }
+    input[type=number], input[type=text], input[type=date], select { width: 100%; background: var(--bg); border: 1px solid var(--card2); color: var(--text); padding: 8px 6px; border-radius: 8px; font-size: .9rem; text-align: center; }
+    input[type=text], input[type=date], select { text-align: left; padding: 9px 10px; }
+    .chk-btn { height: 35px; border-radius: 8px; border: 1px solid var(--card2); background: var(--bg); color: var(--muted); font-weight: 700; cursor: pointer; }
+    .chk-btn.done { background: var(--green); color: #0f172a; border-color: var(--green); }
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .sm-btn { background: transparent; border: 1px dashed var(--card2); color: var(--muted); padding: 6px 10px; border-radius: 8px; font-size: .75rem; cursor: pointer; }
+    .finish-box { background: var(--card); border: 1px solid var(--card2); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
+    .date-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .date-row label { font-size: .82rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .date-row input[type=date] { max-width: 175px; padding: 7px 9px; font-size: .85rem; }
+    .primary-btn { width: 100%; padding: 14px; border-radius: 12px; border: none; background: var(--green); color: #0f172a; font-weight: 800; font-size: .98rem; cursor: pointer; margin-top: 4px; }
+    .sec-btn { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid var(--card2); background: var(--card); color: var(--text); font-weight: 600; font-size: .88rem; cursor: pointer; margin-top: 8px; }
+    .timer-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid var(--card2); padding: 9px 12px; display: flex; justify-content: space-between; align-items: center; gap: 6px; z-index: 30; }
+    .timer-disp { font-variant-numeric: tabular-nums; font-size: 1.2rem; font-weight: 800; color: var(--accent); min-width: 60px; }
+    .t-btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .t-btn { background: var(--card2); color: var(--text); border: none; padding: 7px 8px; border-radius: 8px; font-size: .74rem; font-weight: 700; cursor: pointer; }
+    .t-btn.custom { background: rgba(56,189,248,0.18); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
+    .hist-card { background: var(--card); padding: 13px; border-radius: 12px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.04); }
+    .hist-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; font-weight: 700; gap: 8px; }
+    .hist-date-badge { background: rgba(56,189,248,0.14); color: var(--accent); padding: 3px 8px; border-radius: 7px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+    .hist-prog { font-size: .72rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .hist-item { font-size: .82rem; color: var(--muted); margin: 4px 0; }
+    .hist-note { font-size: .76rem; color: var(--amber); font-style: italic; margin-left: 6px; }
+    .hist-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal.open { display: flex; }
+    .modal-box { background: var(--card); padding: 18px; border-radius: 14px; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; }
+    .modal-box h3 { margin: 0 0 12px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cat-chips { display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 6px; }
+    .chip { background: var(--bg); color: var(--muted); border: 1px solid var(--card2); border-radius: 99px; padding: 4px 10px; font-size: .72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .chip.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .suggest-list { max-height: 185px; overflow-y: auto; background: var(--bg); border: 1px solid var(--card2); border-radius: 10px; margin-top: 6px; }
+    .suggest-item { padding: 8px 11px; border-bottom: 1px solid rgba(255,255,255,0.05); cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .84rem; }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover, .suggest-item:active { background: var(--card2); }
+    .suggest-cat { font-size: .68rem; color: var(--muted); background: var(--card); padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Workout Tracker</h1>
+    <button class="unit-btn" id="unitBtn" onclick="toggleAllUnits()">ALL: KG</button>
+  </header>
+
+  <div class="prog-bar">
+    <select class="prog-select" id="progSelect" onchange="switchProgram(this.value)"></select>
+    <button class="prog-btn" onclick="openProgModal(false)">+ Plan</button>
+    <button class="prog-btn" onclick="openProgModal(true)">Edit</button>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div class="container" id="app"></div>
+
+  <div class="timer-bar">
+    <div class="timer-disp" id="tDisp">01:30</div>
+    <div class="t-btns">
+      <button class="t-btn" onclick="startTimer(45)">45s</button>
+      <button class="t-btn" onclick="startTimer(90)">90s</button>
+      <button class="t-btn" onclick="startTimer(120)">2m</button>
+      <button class="t-btn" onclick="startTimer(600)">10m</button>
+      <button class="t-btn custom" onclick="openTimerModal()">Custom</button>
+      <button class="t-btn" onclick="stopTimer()">Stop</button>
+    </div>
+  </div>
+
+  <!-- Exercise Modal with Fast Type-to-Search + Category Chips -->
+  <div class="modal" id="editModal">
+    <div class="modal-box">
+      <h3 id="mTitle">Edit / Swap Exercise</h3>
+      <div class="field">
+        <label>Type Exercise Name (Auto-Suggests or Keeps Custom Name)</label>
+        <input type="text" id="mName" autocomplete="off" placeholder="Start typing e.g. Incline, RDL, Cable, KB..." oninput="filterSuggestions()" />
+      </div>
+      <div class="cat-chips" id="catChips"></div>
+      <div class="suggest-list" id="suggestList"></div>
+      <div class="field" style="margin-top:10px">
+        <label>Block Type</label>
+        <select id="mType">
+          <option value="hyp">Part 1: Hypertrophy</option>
+          <option value="kb">Part 2: KB Finisher</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Target & Cues</label>
+        <input type="text" id="mCue" />
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" onclick="saveModal()">Save</button>
+        <button class="sec-btn" onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Program Modal -->
+  <div class="modal" id="progModal">
+    <div class="modal-box">
+      <h3 id="pmTitle">New Workout Plan</h3>
+      <div class="field">
+        <label>Plan Name</label>
+        <input type="text" id="pmName" placeholder="e.g. 4-Day Upper/Lower or Travel Plan" />
+      </div>
+      <div class="field" id="pmCloneRow">
+        <label>Start From</label>
+        <select id="pmClone">
+          <option value="blank">Blank Plan (1 Empty Day)</option>
+          <option value="copy">Duplicate Current Plan</option>
+        </select>
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" onclick="saveProgModal()">Save Plan</button>
+        <button class="sec-btn" id="pmDelBtn" style="color:var(--red)" onclick="deleteProgram()">Delete Plan</button>
+        <button class="sec-btn" onclick="closeProgModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Day Modal -->
+  <div class="modal" id="dayModal">
+    <div class="modal-box">
+      <h3 id="dmTitle">Add / Edit Workout Day</h3>
+      <div class="field">
+        <label>Tab Label (Short, e.g. "Day A" or "Push")</label>
+        <input type="text" id="dmLabel" placeholder="Day A" />
+      </div>
+      <div class="field">
+        <label>Session Header Title</label>
+        <input type="text" id="dmHeader" placeholder="Day A: Upper Body & KB" />
+      </div>
+      <div class="field">
+        <label>Subtitle / Notes</label>
+        <input type="text" id="dmSub" placeholder="~45 mins | 1-2 RIR" />
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" onclick="saveDayModal()">Save Day</button>
+        <button class="sec-btn" id="dmDelBtn" style="color:var(--red)" onclick="deleteDay()">Delete Day</button>
+        <button class="sec-btn" onclick="closeDayModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Timer Modal -->
+  <div class="modal" id="timerModal">
+    <div class="modal-box">
+      <h3>Custom Countdown Timer</h3>
+      <div class="two-col">
+        <div class="field">
+          <label>Minutes</label>
+          <input type="number" id="tmMin" min="0" max="120" value="1" />
+        </div>
+        <div class="field">
+          <label>Seconds</label>
+          <input type="number" id="tmSec" min="0" max="59" value="15" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" onclick="startCustomTimer()">Start Timer</button>
+        <button class="sec-btn" onclick="closeTimerModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EXERCISE_DB = [
+      // Chest
+      { n: 'Incline DB Press', c: 'Chest', t: 'hyp' },
+      { n: 'Flat DB Bench Press', c: 'Chest', t: 'hyp' },
+      { n: 'Flat Barbell Bench Press', c: 'Chest', t: 'hyp' },
+      { n: 'Incline Barbell Bench Press', c: 'Chest', t: 'hyp' },
+      { n: 'Decline Barbell / DB Press', c: 'Chest', t: 'hyp' },
+      { n: 'Incline Machine Chest Press', c: 'Chest', t: 'hyp' },
+      { n: 'Flat Machine Chest Press', c: 'Chest', t: 'hyp' },
+      { n: 'Smith Machine Incline Press', c: 'Chest', t: 'hyp' },
+      { n: 'Weighted Dips (Chest Lean)', c: 'Chest', t: 'hyp' },
+      { n: 'Assisted / Bodyweight Dips', c: 'Chest', t: 'hyp' },
+      { n: 'Cable Flye (Seated / Standing)', c: 'Chest', t: 'hyp' },
+      { n: 'Low-to-High Cable Flye', c: 'Chest', t: 'hyp' },
+      { n: 'Pec Deck Flye', c: 'Chest', t: 'hyp' },
+      { n: 'DB Incline Flye', c: 'Chest', t: 'hyp' },
+      { n: 'Deficit / Weighted Push-Ups', c: 'Chest', t: 'hyp' },
+      // Back & Lats
+      { n: 'Half-Kneeling Unilateral Cable Pulldown', c: 'Back', t: 'hyp' },
+      { n: 'Neutral-Grip Lat Pulldown', c: 'Back', t: 'hyp' },
+      { n: 'Wide-Grip Lat Pulldown', c: 'Back', t: 'hyp' },
+      { n: 'Underhand / Supinated Lat Pulldown', c: 'Back', t: 'hyp' },
+      { n: 'Single-Arm Cable Lat Pulldown', c: 'Back', t: 'hyp' },
+      { n: 'Weighted Pull-Up / Chin-Up', c: 'Back', t: 'hyp' },
+      { n: 'Bodyweight / Assisted Pull-Up', c: 'Back', t: 'hyp' },
+      { n: 'Chest-Supported Row', c: 'Back', t: 'hyp' },
+      { n: 'Neutral Seated Cable Row', c: 'Back', t: 'hyp' },
+      { n: 'Wide-Grip Seated Cable Row', c: 'Back', t: 'hyp' },
+      { n: 'Single-Arm Cable Row', c: 'Back', t: 'hyp' },
+      { n: 'Single-Arm DB Row', c: 'Back', t: 'hyp' },
+      { n: 'Barbell Bent-Over Row', c: 'Back', t: 'hyp' },
+      { n: 'Pendlay Row', c: 'Back', t: 'hyp' },
+      { n: 'T-Bar Row (Chest-Supported / Landmine)', c: 'Back', t: 'hyp' },
+      { n: 'Meadows Row', c: 'Back', t: 'hyp' },
+      { n: 'Straight-Arm Cable Pulldown / Pullover', c: 'Back', t: 'hyp' },
+      { n: 'Rack Pull (Knee / Mid-Shin)', c: 'Back', t: 'hyp' },
+      // Shoulders
+      { n: 'DB Overhead Press (Neutral)', c: 'Shoulders', t: 'hyp' },
+      { n: 'Seated DB Overhead Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Standing Barbell Overhead Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Seated Barbell Overhead Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Arnold Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Machine Shoulder Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Smith Machine Overhead Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Landmine Single-Arm Press', c: 'Shoulders', t: 'hyp' },
+      { n: 'Cable Lateral Raise', c: 'Shoulders', t: 'hyp' },
+      { n: 'Cable Lateral / Y-Raise', c: 'Shoulders', t: 'hyp' },
+      { n: 'DB Lateral Raise', c: 'Shoulders', t: 'hyp' },
+      { n: 'Machine Lateral Raise', c: 'Shoulders', t: 'hyp' },
+      { n: 'Rear Delt Cable Flye / Reverse Pec Deck', c: 'Shoulders', t: 'hyp' },
+      { n: 'DB Rear Delt Flye (Chest-Supported)', c: 'Shoulders', t: 'hyp' },
+      { n: 'Cable Face Pull', c: 'Shoulders', t: 'hyp' },
+      { n: 'DB / Cable Upright Row', c: 'Shoulders', t: 'hyp' },
+      // Quads
+      { n: 'Leg Press', c: 'Quads', t: 'hyp' },
+      { n: 'Single-Leg Press', c: 'Quads', t: 'hyp' },
+      { n: 'Hack Squat', c: 'Quads', t: 'hyp' },
+      { n: 'Pendulum Squat', c: 'Quads', t: 'hyp' },
+      { n: 'Barbell Back Squat (High-Bar)', c: 'Quads', t: 'hyp' },
+      { n: 'Barbell Front Squat', c: 'Quads', t: 'hyp' },
+      { n: 'Heel-Elevated Goblet Squat', c: 'Quads', t: 'hyp' },
+      { n: 'DB Bulgarian Split Squat', c: 'Quads', t: 'hyp' },
+      { n: 'Barbell / Smith Bulgarian Split Squat', c: 'Quads', t: 'hyp' },
+      { n: 'DB Walking Lunges', c: 'Quads', t: 'hyp' },
+      { n: 'DB / Barbell Reverse Lunges', c: 'Quads', t: 'hyp' },
+      { n: 'Weighted Step-Ups (Box / Bench)', c: 'Quads', t: 'hyp' },
+      { n: 'Smith Machine Squat', c: 'Quads', t: 'hyp' },
+      { n: 'Leg Extension', c: 'Quads', t: 'hyp' },
+      { n: 'Single-Leg Extension', c: 'Quads', t: 'hyp' },
+      // Hams & Glutes
+      { n: 'DB Romanian Deadlift (RDL)', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Barbell Romanian Deadlift (RDL)', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Single-Leg DB RDL', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Conventional Barbell Deadlift', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Trap-Bar / Hex-Bar Deadlift', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Sumo Deadlift', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Stiff-Leg Deadlift (SLDL)', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Seated Leg Curl', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Lying Leg Curl', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Standing Single-Leg Curl', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Barbell Hip Thrust', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Machine Hip Thrust', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Single-Leg Glute Bridge', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Cable Glute Pull-Through', c: 'Hams/Glutes', t: 'hyp' },
+      { n: '45-Deg Back Extension (Glute / Hamstring)', c: 'Hams/Glutes', t: 'hyp' },
+      { n: 'Nordic Hamstring Curl', c: 'Hams/Glutes', t: 'hyp' },
+      // Arms
+      { n: 'Incline DB Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Incline DB Hammer Curl', c: 'Arms', t: 'hyp' },
+      { n: 'DB Hammer Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Cable Rope Hammer Curl', c: 'Arms', t: 'hyp' },
+      { n: 'EZ-Bar Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Straight-Bar Barbell Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Preacher Curl (EZ-Bar / Machine)', c: 'Arms', t: 'hyp' },
+      { n: 'Bayesian Cable Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Single-Arm DB Concentration Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Reverse EZ-Bar / Cable Curl', c: 'Arms', t: 'hyp' },
+      { n: 'Overhead Cable Triceps Ext', c: 'Arms', t: 'hyp' },
+      { n: 'Single-Arm Overhead Cable Triceps Ext', c: 'Arms', t: 'hyp' },
+      { n: 'Rope Tricep Pushdown', c: 'Arms', t: 'hyp' },
+      { n: 'V-Bar / Straight-Bar Tricep Pushdown', c: 'Arms', t: 'hyp' },
+      { n: 'Single-Arm Cable Tricep Pushdown', c: 'Arms', t: 'hyp' },
+      { n: 'Close-Grip Bench Press', c: 'Arms', t: 'hyp' },
+      { n: 'JM Press (Smith / Barbell)', c: 'Arms', t: 'hyp' },
+      { n: 'Weighted Tricep Dips', c: 'Arms', t: 'hyp' },
+      { n: 'DB / Cable Tricep Kickback', c: 'Arms', t: 'hyp' },
+      // Calves & Core
+      { n: 'Standing Calf Raise', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Seated Calf Raise', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Leg Press Calf Raise', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Single-Leg DB Calf Raise', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Hanging Knee / Leg Raise', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Captain\'s Chair Leg Raise', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Cable Rope Crunch', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Ab Wheel Rollout', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Cable Pallof Press (Anti-Rotation)', c: 'Calves/Core', t: 'hyp' },
+      { n: 'Weighted Side Plank', c: 'Calves/Core', t: 'hyp' },
+      { n: 'DB Farmer\'s Walk', c: 'Calves/Core', t: 'hyp' },
+      { n: 'DB Suitcase Carry', c: 'Calves/Core', t: 'hyp' },
+      // Kettlebell
+      { n: 'Kettlebell Swings', c: 'KB', t: 'kb' },
+      { n: 'Kettlebell Swings (Two-Hand)', c: 'KB', t: 'kb' },
+      { n: 'Single-Arm KB Swings', c: 'KB', t: 'kb' },
+      { n: 'Alternating KB Swings', c: 'KB', t: 'kb' },
+      { n: 'KB Clean & Press', c: 'KB', t: 'kb' },
+      { n: 'Double KB Clean & Press', c: 'KB', t: 'kb' },
+      { n: 'KB Clean & Rack Squat', c: 'KB', t: 'kb' },
+      { n: 'Double KB Front Squat', c: 'KB', t: 'kb' },
+      { n: 'KB Goblet Squat', c: 'KB', t: 'kb' },
+      { n: 'KB Cossack Squat', c: 'KB', t: 'kb' },
+      { n: 'KB Single-Leg RDL', c: 'KB', t: 'kb' },
+      { n: 'KB Snatch', c: 'KB', t: 'kb' },
+      { n: 'KB Turkish Get-Up', c: 'KB', t: 'kb' },
+      { n: 'KB Windmill', c: 'KB', t: 'kb' },
+      { n: 'Single-Arm KB Row', c: 'KB', t: 'kb' },
+      { n: 'KB Gorilla Row', c: 'KB', t: 'kb' },
+      { n: 'KB Floor Press (Single / Double)', c: 'KB', t: 'kb' },
+      { n: 'KB Bottoms-Up Press', c: 'KB', t: 'kb' },
+      { n: 'KB Halo', c: 'KB', t: 'kb' },
+      { n: 'KB Suitcase Carry', c: 'KB', t: 'kb' },
+      { n: 'KB Farmer\'s Carry', c: 'KB', t: 'kb' },
+      { n: 'KB Rack Carry', c: 'KB', t: 'kb' },
+      { n: '10-Min KB Flow Complex', c: 'KB', t: 'kb' }
+    ];
+
+    const CATEGORIES = ['All', 'Chest', 'Back', 'Shoulders', 'Quads', 'Hams/Glutes', 'Arms', 'Calves/Core', 'KB'];
+
+    const DEFAULT_PROGRAMS = [
+      {
+        id: 'prog_current_fb_abc',
+        name: 'Current Plan: Full Body A / B / C',
+        sessions: [
+          {
+            id: 'FBA', label: 'Day A',
+            title: 'Day A: Full Body (Session 1)',
+            sub: 'Full Body | Target RIR: 2, 2, 1-2',
+            exercises: [
+              { id: 'fba1', type: 'hyp', unit: 'kg', name: 'Incline DB Press', cue: '3x6-10 | Base Target RIR: 2, 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '1.5', d: false }] },
+              { id: 'fba2', type: 'hyp', unit: 'kg', name: 'Half-Kneeling Unilateral Cable Pulldown', cue: '3x8-12 | Base Target RIR: 2, 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fba3', type: 'hyp', unit: 'kg', name: 'Leg Press', cue: '3x8-12 | Base Target RIR: 2, 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fba4', type: 'hyp', unit: 'kg', name: 'Cable Lateral Raise', cue: '3x12-15 | Base Target RIR: 2, 1-2, 1', note: '', showNote: false, sets: [{ w: '', r: '14', rir: '2', d: false }, { w: '', r: '14', rir: '1.5', d: false }, { w: '', r: '14', rir: '1', d: false }] },
+              { id: 'fba5', type: 'hyp', unit: 'kg', name: 'Overhead Cable Triceps Ext', cue: '2x10-14 | Base Target RIR: 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '1.5', d: false }] }
+            ]
+          },
+          {
+            id: 'FBB', label: 'Day B',
+            title: 'Day B: Lower & Posterior (Session 2)',
+            sub: 'Full Body | Lower & Posterior Focus',
+            exercises: [
+              { id: 'fbb1', type: 'hyp', unit: 'kg', name: 'DB Romanian Deadlift (RDL)', cue: '3x8-12 | Base Target RIR: 2, 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fbb2', type: 'hyp', unit: 'kg', name: 'DB Bulgarian Split Squat', cue: '2x8-12 | Base Target RIR: 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fbb3', type: 'hyp', unit: 'kg', name: 'DB Overhead Press (Neutral)', cue: '2x8-12 | Base Target RIR: 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fbb4', type: 'hyp', unit: 'kg', name: 'Chest-Supported Row', cue: '2x10-12 | Base Target RIR: 2, 2', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '2', d: false }] },
+              { id: 'fbb5', type: 'kb', unit: 'kg', name: 'Kettlebell Swings', cue: '3x15-20 | Base Target RIR: 2-3', note: '', showNote: false, sets: [{ w: '', r: '20', rir: '2.5', d: false }, { w: '', r: '20', rir: '2.5', d: false }, { w: '', r: '20', rir: '2.5', d: false }] }
+            ]
+          },
+          {
+            id: 'FBC', label: 'Day C',
+            title: 'Day C: Full Body (Session 3)',
+            sub: 'Full Body | Push, Pull, Squat & Arm/Delt Pump',
+            exercises: [
+              { id: 'fbc1', type: 'hyp', unit: 'kg', name: 'Flat DB Bench Press', cue: '3x8-12 | Base Target RIR: 2, 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fbc2', type: 'hyp', unit: 'kg', name: 'Neutral Seated Cable Row', cue: '3x8-12 | Base Target RIR: 2, 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }] },
+              { id: 'fbc3', type: 'hyp', unit: 'kg', name: 'Heel-Elevated Goblet Squat', cue: '3x10-14 | Base Target RIR: 2, 1-2', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '1.5', d: false }, { w: '', r: '12', rir: '1.5', d: false }] },
+              { id: 'fbc4', type: 'hyp', unit: 'kg', name: 'Cable Lateral / Y-Raise', cue: '3x12-15 | Base Target RIR: 2, 1-2, 1', note: '', showNote: false, sets: [{ w: '', r: '14', rir: '2', d: false }, { w: '', r: '14', rir: '1.5', d: false }, { w: '', r: '14', rir: '1', d: false }] },
+              { id: 'fbc5', type: 'hyp', unit: 'kg', name: 'Incline DB Hammer Curl', cue: '2x12-15 | Base Target RIR: 2, 2', note: '', showNote: false, sets: [{ w: '', r: '14', rir: '2', d: false }, { w: '', r: '14', rir: '2', d: false }] }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'prog_anchor_full',
+        name: 'Hybrid Anchor A / B / 3 (Full Volume)',
+        sessions: [
+          {
+            id: 'A', label: 'Anchor A',
+            title: 'Anchor A: Chest, Biceps & KB Hinge',
+            sub: '~45 mins | Part 1: 1-2 RIR (90-120s rest) | Part 2: 3 rounds',
+            exercises: [
+              { id: 'a1', type: 'hyp', unit: 'kg', name: 'Incline DB Press', cue: '3x6-8 | Heavy while fresh, 2s lower, neutral wrist', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '1', d: false }] },
+              { id: 'a2', type: 'hyp', unit: 'kg', name: 'Flat DB Bench Press', cue: '3x8-10 | Drop load 15-20% or swap to Dips/Flye', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1', d: false }] },
+              { id: 'a3', type: 'hyp', unit: 'kg', name: 'Incline DB Curl', cue: '3x8-10 | Strict form, under 10 reps for elbow health', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1', d: false }] },
+              { id: 'a4', type: 'kb', unit: 'kg', name: 'Kettlebell Swings (Two-Hand)', cue: '3 rounds x 15-20 | Explosive hip snap', note: '', showNote: false, sets: [{ w: '', r: '20', rir: '3', d: false }, { w: '', r: '20', rir: '3', d: false }, { w: '', r: '20', rir: '2', d: false }] },
+              { id: 'a5', type: 'kb', unit: 'kg', name: 'Single-Arm KB Row', cue: '3 rounds x 8-10/side | Anti-rotation core', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }] },
+              { id: 'a6', type: 'kb', unit: 'kg', name: 'KB Windmill', cue: '3 rounds x 5/side | Slow tempo, eyes on bell', note: '', showNote: false, sets: [{ w: '', r: '5', rir: '3', d: false }, { w: '', r: '5', rir: '3', d: false }, { w: '', r: '5', rir: '3', d: false }] }
+            ]
+          },
+          {
+            id: 'B', label: 'Anchor B',
+            title: 'Anchor B: Shoulders, Triceps & KB Power',
+            sub: '~45 mins | Part 1: 1-2 RIR (90-120s rest) | Part 2: 3 rounds',
+            exercises: [
+              { id: 'b1', type: 'hyp', unit: 'kg', name: 'Seated DB Overhead Press', cue: '3x6-8 | Neutral or angled palms', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '1', d: false }] },
+              { id: 'b2', type: 'hyp', unit: 'kg', name: 'DB Lateral Raise', cue: '3x10-12 | Lead with elbows, no swinging', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '1', d: false }] },
+              { id: 'b3', type: 'hyp', unit: 'kg', name: 'Close-Grip Bench Press', cue: '3x8-10 | Or Rope Pushdown (no skullcrushers)', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1', d: false }] },
+              { id: 'b4', type: 'kb', unit: 'kg', name: 'KB Single-Leg RDL', cue: '3 rounds x 8/side | Contralateral hold for running stability', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '2', d: false }] },
+              { id: 'b5', type: 'kb', unit: 'kg', name: 'KB Clean & Rack Squat', cue: '3 rounds x 6-8/side | Soft rack catch', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '2', d: false }] },
+              { id: 'b6', type: 'kb', unit: 'kg', name: 'KB Suitcase Carry', cue: '3 rounds x 35s/side | Walk tall, ribs stacked', note: '', showNote: false, sets: [{ w: '', r: '35', rir: '3', d: false }, { w: '', r: '35', rir: '3', d: false }, { w: '', r: '35', rir: '3', d: false }] }
+            ]
+          },
+          {
+            id: 'C', label: 'Session 3',
+            title: 'Session 3: Back, Arm/Pec Pump & KB Flow',
+            sub: '~35 mins (Optional 3rd Day) | Part 2: 10-Min Aerobic Flow',
+            exercises: [
+              { id: 'c1', type: 'hyp', unit: 'kg', name: 'Chest-Supported Row', cue: '3x6-8 | Or Weighted Pull-Up to balance pressing', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '2', d: false }, { w: '', r: '8', rir: '1', d: false }] },
+              { id: 'c2', type: 'hyp', unit: 'kg', name: 'Pec Deck Flye', cue: '3x10-12 | Deep stretch, crisp squeeze', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '2', d: false }, { w: '', r: '12', rir: '1', d: false }] },
+              { id: 'c3', type: 'hyp', unit: 'kg', name: 'DB Hammer Curl + Rope Pushdown', cue: '3x8-10 superset | Neutral grip throughout', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1', d: false }] },
+              { id: 'c4', type: 'kb', unit: 'kg', name: '10-Min KB Flow Complex', cue: '10 Swings - 5 Cleans/side - 3 Windmills/side (log rounds)', note: '', showNote: false, sets: [{ w: '', r: '4', rir: '3', d: false }] }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'prog_bridge_abc',
+        name: 'Day A / B / C (2-Set Bridge & Deload)',
+        sessions: [
+          {
+            id: 'DA', label: 'Day A',
+            title: 'Day A: Chest, Biceps & KB Hinge (2-Set Bridge)',
+            sub: '~35 mins | 2 working sets @ 2-3 RIR | 2 KB rounds',
+            exercises: [
+              { id: 'da1', type: 'hyp', unit: 'kg', name: 'Incline DB Press', cue: '2x6-8 @ 2-3 RIR | Smooth tempo, stop well shy of failure', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '2', d: false }] },
+              { id: 'da2', type: 'hyp', unit: 'kg', name: 'Flat DB Bench Press', cue: '2x8-10 @ 2-3 RIR | Moderate load', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '3', d: false }, { w: '', r: '10', rir: '2', d: false }] },
+              { id: 'da3', type: 'hyp', unit: 'kg', name: 'Incline DB Curl', cue: '2x8-10 @ 2-3 RIR | Strict elbow control', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '3', d: false }, { w: '', r: '10', rir: '2', d: false }] },
+              { id: 'da4', type: 'kb', unit: 'kg', name: 'Kettlebell Swings (Two-Hand)', cue: '2 rounds x 15 | Crisp hip snap', note: '', showNote: false, sets: [{ w: '', r: '15', rir: '3', d: false }, { w: '', r: '15', rir: '3', d: false }] },
+              { id: 'da5', type: 'kb', unit: 'kg', name: 'Single-Arm KB Row', cue: '2 rounds x 8/side | Controlled pause', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '3', d: false }] },
+              { id: 'da6', type: 'kb', unit: 'kg', name: 'KB Windmill', cue: '2 rounds x 5/side | Mobility & core stability', note: '', showNote: false, sets: [{ w: '', r: '5', rir: '3', d: false }, { w: '', r: '5', rir: '3', d: false }] }
+            ]
+          },
+          {
+            id: 'DB', label: 'Day B',
+            title: 'Day B: Shoulders, Triceps & KB Power (2-Set Bridge)',
+            sub: '~35 mins | 2 working sets @ 2-3 RIR | 2 KB rounds',
+            exercises: [
+              { id: 'db1', type: 'hyp', unit: 'kg', name: 'DB Overhead Press (Neutral)', cue: '2x6-8 @ 2-3 RIR | Neutral/angled grip', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '2', d: false }] },
+              { id: 'db2', type: 'hyp', unit: 'kg', name: 'DB Lateral Raise', cue: '2x10-12 @ 2-3 RIR | Controlled raise', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '3', d: false }, { w: '', r: '12', rir: '2', d: false }] },
+              { id: 'db3', type: 'hyp', unit: 'kg', name: 'Close-Grip Bench Press', cue: '2x8-10 @ 2-3 RIR | Or Rope Pushdown', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '3', d: false }, { w: '', r: '10', rir: '2', d: false }] },
+              { id: 'db4', type: 'kb', unit: 'kg', name: 'KB Single-Leg RDL', cue: '2 rounds x 8/side | Contralateral hold', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '3', d: false }] },
+              { id: 'db5', type: 'kb', unit: 'kg', name: 'KB Clean & Rack Squat', cue: '2 rounds x 6/side | Soft rack catch', note: '', showNote: false, sets: [{ w: '', r: '6', rir: '3', d: false }, { w: '', r: '6', rir: '3', d: false }] },
+              { id: 'db6', type: 'kb', unit: 'kg', name: 'KB Suitcase Carry', cue: '2 rounds x 30s/side | Posture focus', note: '', showNote: false, sets: [{ w: '', r: '30', rir: '3', d: false }, { w: '', r: '30', rir: '3', d: false }] }
+            ]
+          },
+          {
+            id: 'DC', label: 'Day C',
+            title: 'Day C: Back, Arm Pump & KB Flow (2-Set Bridge)',
+            sub: '~30 mins | 2 working sets @ 2-3 RIR | 10-Min KB Flow',
+            exercises: [
+              { id: 'dc1', type: 'hyp', unit: 'kg', name: 'Chest-Supported Row', cue: '2x8 @ 2-3 RIR | Upper-back focus', note: '', showNote: false, sets: [{ w: '', r: '8', rir: '3', d: false }, { w: '', r: '8', rir: '2', d: false }] },
+              { id: 'dc2', type: 'hyp', unit: 'kg', name: 'Pec Deck Flye', cue: '2x10-12 @ 2-3 RIR | Light chest pump', note: '', showNote: false, sets: [{ w: '', r: '12', rir: '3', d: false }, { w: '', r: '12', rir: '2', d: false }] },
+              { id: 'dc3', type: 'hyp', unit: 'kg', name: 'DB Hammer Curl + Rope Pushdown', cue: '2x10 superset @ 2-3 RIR | Neutral grip', note: '', showNote: false, sets: [{ w: '', r: '10', rir: '3', d: false }, { w: '', r: '10', rir: '2', d: false }] },
+              { id: 'dc4', type: 'kb', unit: 'kg', name: '10-Min KB Flow Complex', cue: 'Easy aerobic pace (log rounds completed)', note: '', showNote: false, sets: [{ w: '', r: '3', rir: '3', d: false }] }
+            ]
+          }
+        ]
+      }
+    ];
+
+    function todayISO() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso) return new Date().toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: '2-digit' });
+      const parts = iso.split('-');
+      if (parts.length !== 3) return iso;
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      return dt.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: '2-digit' });
+    }
+
+    let state = {
+      programs: JSON.parse(JSON.stringify(DEFAULT_PROGRAMS)),
+      activeProgId: 'prog_current_fb_abc',
+      tab: 'FBA',
+      history: [],
+      unit: 'kg',
+      logDate: todayISO()
+    };
+
+    try {
+      const s3 = localStorage.getItem('hybridAnchorV3');
+      if (s3) {
+        state = Object.assign(state, JSON.parse(s3));
+        if (!state.programs.some(p => p.id === 'prog_current_fb_abc')) {
+          state.programs.unshift(JSON.parse(JSON.stringify(DEFAULT_PROGRAMS[0])));
+          state.activeProgId = 'prog_current_fb_abc';
+          state.tab = 'FBA';
+        }
+      } else {
+        const s2 = localStorage.getItem('hybridAnchorV2') || localStorage.getItem('hybridAnchorV1');
+        if (s2) {
+          const old = JSON.parse(s2);
+          if (old.history) state.history = old.history;
+          if (old.unit) state.unit = old.unit;
+          if (old.plan) {
+            ['A', 'B', 'C'].forEach((k, idx) => {
+              if (old.plan[k] && state.programs[1].sessions[idx]) {
+                state.programs[1].sessions[idx].exercises = old.plan[k].exercises;
+              }
+            });
+          }
+        }
+      }
+    } catch (e) {}
+
+    if (!state.logDate) state.logDate = todayISO();
+
+    function save() {
+      try { localStorage.setItem('hybridAnchorV3', JSON.stringify(state)); } catch (e) {}
+    }
+
+    function getProg() {
+      let p = state.programs.find(x => x.id === state.activeProgId);
+      if (!p) { p = state.programs[0]; state.activeProgId = p.id; }
+      return p;
+    }
+
+    function getSession() {
+      const p = getProg();
+      let s = p.sessions.find(x => x.id === state.tab);
+      if (!s && state.tab !== 'H') {
+        s = p.sessions[0];
+        state.tab = s ? s.id : 'H';
+      }
+      return s;
+    }
+
+    function switchProgram(progId) {
+      state.activeProgId = progId;
+      const p = getProg();
+      state.tab = p.sessions.length ? p.sessions[0].id : 'H';
+      save(); render();
+    }
+
+    function switchTab(t) {
+      state.tab = t;
+      save(); render();
+    }
+
+    function toggleAllUnits() {
+      state.unit = state.unit === 'kg' ? 'lbs' : 'kg';
+      state.programs.forEach(p => p.sessions.forEach(s => s.exercises.forEach(ex => ex.unit = state.unit)));
+      save(); render();
+    }
+
+    function toggleExUnit(exId) {
+      const ex = getSession().exercises.find(e => e.id === exId);
+      ex.unit = (ex.unit || state.unit) === 'kg' ? 'lbs' : 'kg';
+      save(); render();
+    }
+
+    function toggleNote(exId) {
+      const ex = getSession().exercises.find(e => e.id === exId);
+      ex.showNote = !ex.showNote;
+      save(); render();
+    }
+
+    function updNote(exId, val) {
+      const ex = getSession().exercises.find(e => e.id === exId);
+      ex.note = val;
+      save();
+    }
+
+    function getLast(name) {
+      for (let i = 0; i < state.history.length; i++) {
+        const found = state.history[i].items.find(x => x.name.toLowerCase() === name.toLowerCase());
+        if (found && found.sets.length) {
+          const u = found.unit || state.history[i].unit || state.unit;
+          const dt = state.history[i].dateDisplay || state.history[i].date || '';
+          return found.sets.map(s => `${s.w || 0}${u}x${s.r}${s.rir ? '@' + s.rir + 'RIR' : ''}`).join(', ') + (dt ? ` (${dt})` : '');
+        }
+      }
+      return null;
+    }
+
+    function updSet(exId, sIdx, key, val) {
+      const ex = getSession().exercises.find(e => e.id === exId);
+      ex.sets[sIdx][key] = val;
+      save();
+      if (key === 'd') render();
+    }
+
+    function addSet(exId) {
+      const ex = getSession().exercises.find(e => e.id === exId);
+      const last = ex.sets[ex.sets.length - 1] || { w: '', r: '8', rir: '2' };
+      ex.sets.push({ w: last.w, r: last.r, rir: last.rir || '2', d: false });
+      save(); render();
+    }
+
+    function remSet(exId) {
+      const ex = getSession().exercises.find(e => e.id === exId);
+      if (ex.sets.length > 1) { ex.sets.pop(); save(); render(); }
+    }
+
+    function delEx(exId) {
+      if (confirm('Remove this exercise?')) {
+        const s = getSession();
+        s.exercises = s.exercises.filter(e => e.id !== exId);
+        save(); render();
+      }
+    }
+
+    // Exercise Modal with Auto-Suggest & Category Chips
+    let editId = null;
+    let activeCat = 'All';
+
+    function renderCatChips() {
+      document.getElementById('catChips').innerHTML = CATEGORIES.map(c =>
+        `<button type="button" class="chip ${activeCat === c ? 'active' : ''}" onclick="setCat('${c}')">${c}</button>`
+      ).join('');
+    }
+
+    function setCat(c) {
+      activeCat = c;
+      renderCatChips();
+      filterSuggestions(true);
+    }
+
+    function filterSuggestions(ignoreExact = false) {
+      const q = document.getElementById('mName').value.trim().toLowerCase();
+      const box = document.getElementById('suggestList');
+      let list = EXERCISE_DB.filter(item => {
+        const catMatch = activeCat === 'All' || item.c === activeCat;
+        const textMatch = !q || ignoreExact || item.n.toLowerCase().includes(q) || item.c.toLowerCase().includes(q);
+        return catMatch && textMatch;
+      });
+      if (!list.length) {
+        box.innerHTML = `<div class="suggest-item" style="color:var(--accent)">No preset match — tap Save below to add "${document.getElementById('mName').value.trim()}" as a custom exercise</div>`;
+        return;
+      }
+      box.innerHTML = list.slice(0, 40).map(item =>
+        `<div class="suggest-item" onclick="pickExercise(${EXERCISE_DB.indexOf(item)})">
+          <span>${item.n}</span>
+          <span class="suggest-cat">${item.c}</span>
+        </div>`
+      ).join('');
+    }
+
+    function pickExercise(dbIdx) {
+      const item = EXERCISE_DB[dbIdx];
+      if (!item) return;
+      document.getElementById('mName').value = item.n;
+      document.getElementById('mType').value = item.t;
+      if (item.t === 'kb') {
+        document.getElementById('mCue').value = '3 rounds | Crisp athletic tempo';
+      }
+      filterSuggestions(true);
+    }
+
+    function openModal(id = null) {
+      editId = id;
+      activeCat = 'All';
+      renderCatChips();
+      if (id) {
+        const ex = getSession().exercises.find(e => e.id === id);
+        document.getElementById('mTitle').textContent = 'Edit / Swap Exercise';
+        document.getElementById('mName').value = ex.name;
+        document.getElementById('mType').value = ex.type;
+        document.getElementById('mCue').value = ex.cue;
+        filterSuggestions(true);
+      } else {
+        document.getElementById('mTitle').textContent = 'Add Exercise';
+        document.getElementById('mName').value = '';
+        document.getElementById('mType').value = 'hyp';
+        document.getElementById('mCue').value = '3x8-12 | 1-2 RIR';
+        filterSuggestions(true);
+      }
+      document.getElementById('editModal').classList.add('open');
+      setTimeout(() => document.getElementById('mName').focus(), 60);
+    }
+    function closeModal() { document.getElementById('editModal').classList.remove('open'); }
+    function saveModal() {
+      const name = document.getElementById('mName').value.trim();
+      if (!name) return;
+      const type = document.getElementById('mType').value;
+      const cue = document.getElementById('mCue').value.trim();
+      if (editId) {
+        const ex = getSession().exercises.find(e => e.id === editId);
+        ex.name = name; ex.type = type; ex.cue = cue;
+      } else {
+        getSession().exercises.push({
+          id: 'x' + Date.now(), type, unit: state.unit, name, cue, note: '', showNote: false,
+          sets: [{ w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '2', d: false }, { w: '', r: '10', rir: '1.5', d: false }]
+        });
+      }
+      save(); closeModal(); render();
+    }
+
+    // Program Modal
+    let editingProg = false;
+    function openProgModal(isEdit) {
+      editingProg = isEdit;
+      const p = getProg();
+      document.getElementById('pmTitle').textContent = isEdit ? 'Edit Current Plan' : 'Create New Plan';
+      document.getElementById('pmName').value = isEdit ? p.name : '';
+      document.getElementById('pmCloneRow').style.display = isEdit ? 'none' : 'block';
+      document.getElementById('pmDelBtn').style.display = (isEdit && state.programs.length > 1) ? 'block' : 'none';
+      document.getElementById('progModal').classList.add('open');
+    }
+    function closeProgModal() { document.getElementById('progModal').classList.remove('open'); }
+    function saveProgModal() {
+      const name = document.getElementById('pmName').value.trim();
+      if (!name) return;
+      if (editingProg) {
+        getProg().name = name;
+      } else {
+        const mode = document.getElementById('pmClone').value;
+        const newId = 'prog_' + Date.now();
+        let sessions = [];
+        if (mode === 'copy') {
+          sessions = JSON.parse(JSON.stringify(getProg().sessions));
+          sessions.forEach((s, i) => {
+            s.id = 's_' + Date.now() + '_' + i;
+            s.exercises.forEach((ex, j) => { ex.id = 'ex_' + Date.now() + '_' + i + '_' + j; ex.sets.forEach(st => st.d = false); });
+          });
+        } else {
+          sessions = [{ id: 's_' + Date.now(), label: 'Day 1', title: name + ' - Day 1', sub: '~45 mins | 1-2 RIR', exercises: [] }];
+        }
+        state.programs.push({ id: newId, name, sessions });
+        state.activeProgId = newId;
+        state.tab = sessions[0].id;
+      }
+      save(); closeProgModal(); render();
+    }
+    function deleteProgram() {
+      if (state.programs.length <= 1) return;
+      if (confirm('Delete "' + getProg().name + '"? (Your logged History is kept)')) {
+        state.programs = state.programs.filter(p => p.id !== state.activeProgId);
+        state.activeProgId = state.programs[0].id;
+        state.tab = state.programs[0].sessions[0].id;
+        save(); closeProgModal(); render();
+      }
+    }
+
+    // Day Modal
+    let editingDayId = null;
+    function openDayModal(dayId = null) {
+      editingDayId = dayId;
+      if (dayId) {
+        const s = getProg().sessions.find(x => x.id === dayId);
+        document.getElementById('dmTitle').textContent = 'Edit Workout Day';
+        document.getElementById('dmLabel').value = s.label;
+        document.getElementById('dmHeader').value = s.title;
+        document.getElementById('dmSub').value = s.sub;
+        document.getElementById('dmDelBtn').style.display = getProg().sessions.length > 1 ? 'block' : 'none';
+      } else {
+        const nextNum = getProg().sessions.length + 1;
+        document.getElementById('dmTitle').textContent = 'Add New Workout Day';
+        document.getElementById('dmLabel').value = 'Day ' + nextNum;
+        document.getElementById('dmHeader').value = 'Day ' + nextNum + ': Custom Session';
+        document.getElementById('dmSub').value = '~45 mins | 1-2 RIR';
+        document.getElementById('dmDelBtn').style.display = 'none';
+      }
+      document.getElementById('dayModal').classList.add('open');
+    }
+    function closeDayModal() { document.getElementById('dayModal').classList.remove('open'); }
+    function saveDayModal() {
+      const label = document.getElementById('dmLabel').value.trim() || 'Day';
+      const title = document.getElementById('dmHeader').value.trim() || label;
+      const sub = document.getElementById('dmSub').value.trim();
+      if (editingDayId) {
+        const s = getProg().sessions.find(x => x.id === editingDayId);
+        s.label = label; s.title = title; s.sub = sub;
+      } else {
+        const newId = 'day_' + Date.now();
+        getProg().sessions.push({ id: newId, label, title, sub, exercises: [] });
+        state.tab = newId;
+      }
+      save(); closeDayModal(); render();
+    }
+    function deleteDay() {
+      const p = getProg();
+      if (p.sessions.length <= 1) return;
+      if (confirm('Delete this workout day?')) {
+        p.sessions = p.sessions.filter(x => x.id !== editingDayId);
+        state.tab = p.sessions[0].id;
+        save(); closeDayModal(); render();
+      }
+    }
+
+    // History & Logging
+    function finishWorkout() {
+      const prog = getProg();
+      const sess = getSession();
+      const logged = [];
+      sess.exercises.forEach(ex => {
+        const doneSets = ex.sets.filter(s => s.d || s.w !== '');
+        if (doneSets.length) {
+          logged.push({
+            name: ex.name,
+            unit: ex.unit || state.unit,
+            note: ex.note || '',
+            sets: doneSets.map(s => ({ w: s.w || '0', r: s.r || '0', rir: s.rir || '' }))
+          });
+        }
+        ex.sets.forEach(s => s.d = false);
+      });
+      if (!logged.length) { alert('Tick at least one set or enter a weight first!'); return; }
+      const iso = state.logDate || todayISO();
+      const disp = formatDisplayDate(iso);
+      state.history.unshift({
+        id: Date.now(),
+        dateISO: iso,
+        dateDisplay: disp,
+        date: disp,
+        program: prog.name,
+        session: sess.title,
+        items: logged
+      });
+      state.logDate = todayISO();
+      save();
+      alert('Workout saved to History (' + disp + ')!');
+      switchTab('H');
+    }
+
+    function editHistDate(hId) {
+      const h = state.history.find(x => x.id === hId);
+      if (!h) return;
+      const val = prompt('Enter workout date (YYYY-MM-DD) or custom label:', h.dateISO || h.dateDisplay || h.date);
+      if (val && val.trim()) {
+        const clean = val.trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+          h.dateISO = clean;
+          h.dateDisplay = formatDisplayDate(clean);
+          h.date = h.dateDisplay;
+        } else {
+          h.dateDisplay = clean;
+          h.date = clean;
+        }
+        save(); render();
+      }
+    }
+
+    function delHist(hId) {
+      if (confirm('Delete this workout log entry?')) {
+        state.history = state.history.filter(x => x.id !== hId);
+        save(); render();
+      }
+    }
+
+    function exportCSV() {
+      let csv = 'Date,ISO_Date,Program,Session,Exercise,Set,Weight,Unit,Reps,RIR,Note\n';
+      state.history.forEach(h => h.items.forEach(it => it.sets.forEach((s, i) => {
+        const u = it.unit || h.unit || 'kg';
+        const nt = (it.note || '').replace(/"/g, '""');
+        const dt = h.dateDisplay || h.date || '';
+        const iso = h.dateISO || '';
+        const pr = (h.program || '').replace(/"/g, '""');
+        csv += `"${dt}","${iso}","${pr}","${h.session}","${it.name}",${i + 1},${s.w},${u},${s.r},${s.rir || ''},"${nt}"\n`;
+      })));
+      const a = document.createElement('a');
+      a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+      a.download = 'hybrid_workout_history.csv';
+      a.click();
+    }
+
+    function resetDefaults() {
+      if (confirm('Reset built-in plans to defaults? (Your History is kept)')) {
+        state.programs = JSON.parse(JSON.stringify(DEFAULT_PROGRAMS));
+        state.activeProgId = state.programs[0].id;
+        state.tab = state.programs[0].sessions[0].id;
+        save(); render();
+      }
+    }
+
+    function render() {
+      document.getElementById('unitBtn').textContent = 'ALL: ' + state.unit.toUpperCase();
+      const prog = getProg();
+
+      document.getElementById('progSelect').innerHTML = state.programs.map(p =>
+        `<option value="${p.id}" ${p.id === prog.id ? 'selected' : ''}>${p.name}</option>`
+      ).join('');
+
+      let tabHtml = prog.sessions.map(s =>
+        `<button class="tab ${state.tab === s.id ? 'active' : ''}" onclick="switchTab('${s.id}')">${s.label}</button>`
+      ).join('');
+      tabHtml += `<button class="tab add-tab" title="Add Day" onclick="openDayModal()">+ Day</button>`;
+      tabHtml += `<button class="tab ${state.tab === 'H' ? 'active' : ''}" onclick="switchTab('H')">History</button>`;
+      document.getElementById('tabs').innerHTML = tabHtml;
+
+      const app = document.getElementById('app');
+
+      if (state.tab === 'H') {
+        let hHtml = `<div class="session-meta"><div><h2>Workout History</h2><p>${state.history.length} completed sessions stored on this device</p></div></div>`;
+        if (state.history.length) {
+          hHtml += `<button class="sec-btn" style="margin-bottom:12px" onclick="exportCSV()">Export Full History as CSV</button>`;
+          state.history.forEach(h => {
+            const dt = h.dateDisplay || h.date || 'No date';
+            hHtml += `
+              <div class="hist-card">
+                <div class="hist-top">
+                  <span>${h.session}</span>
+                  <span class="hist-date-badge">${dt}</span>
+                </div>
+                ${h.program ? `<div class="hist-prog">${h.program}</div>` : ''}
+                ${h.items.map(it => {
+                  const u = it.unit || h.unit || 'kg';
+                  return `<div class="hist-item"><strong style="color:var(--text)">${it.name}:</strong> ${it.sets.map(s => s.w + u + 'x' + s.r + (s.rir ? '@' + s.rir + 'RIR' : '')).join(', ')}${it.note ? `<span class="hist-note">(${it.note})</span>` : ''}</div>`;
+                }).join('')}
+                <div class="hist-actions">
+                  <button class="sm-btn" onclick="editHistDate(${h.id})">Edit Date</button>
+                  <button class="sm-btn" style="color:var(--red)" onclick="delHist(${h.id})">Delete</button>
+                </div>
+              </div>`;
+          });
+        } else {
+          hHtml += `<p style="color:var(--muted);text-align:center;padding:24px 0">No workouts logged yet. Complete a session and tap Finish & Save Workout.</p>`;
+        }
+        hHtml += `<button class="sec-btn" onclick="resetDefaults()">Reset Default Plans</button>`;
+        app.innerHTML = hHtml;
+        return;
+      }
+
+      const s = getSession();
+      let html = `
+        <div class="session-meta">
+          <div>
+            <h2>${s.title}</h2>
+            <p>${s.sub}</p>
+          </div>
+          <button class="icon-btn" onclick="openDayModal('${s.id}')">Edit Day</button>
+        </div>`;
+
+      s.exercises.forEach(ex => {
+        const u = ex.unit || state.unit;
+        const last = getLast(ex.name);
+        const hasNote = ex.showNote || (ex.note && ex.note.trim().length > 0);
+        html += `
+          <div class="ex-card">
+            <div class="ex-head">
+              <div>
+                <span class="badge ${ex.type}">${ex.type === 'hyp' ? 'Part 1 • Hypertrophy' : 'Part 2 • KB Finisher'}</span>
+                <h3 class="ex-title">${ex.name}</h3>
+              </div>
+              <div class="ex-actions">
+                <button class="ex-unit-btn" onclick="toggleExUnit('${ex.id}')">${u.toUpperCase()}</button>
+                <button class="icon-btn" onclick="openModal('${ex.id}')">Swap</button>
+                <button class="icon-btn" style="color:var(--red)" onclick="delEx('${ex.id}')">✕</button>
+              </div>
+            </div>
+            <div class="ex-cue">${ex.cue}</div>
+            ${hasNote ? `<textarea class="note-box" rows="2" placeholder="Notes (bench angle, elbow feel, setup...)" oninput="updNote('${ex.id}',this.value)">${ex.note || ''}</textarea>` : ''}
+            ${last ? `<div class="last-log">Last: ${last}</div>` : ''}
+            <div class="set-row" style="margin-bottom:4px;font-size:.7rem;color:var(--muted)">
+              <span>SET</span><span style="text-align:center">${u.toUpperCase()}</span><span style="text-align:center">REPS/S</span><span style="text-align:center">RIR</span><span style="text-align:center">DONE</span>
+            </div>
+            ${ex.sets.map((st, i) => `
+              <div class="set-row">
+                <span class="set-num">#${i + 1}</span>
+                <input type="number" step="0.5" placeholder="0" value="${st.w}" onchange="updSet('${ex.id}',${i},'w',this.value)">
+                <input type="number" placeholder="0" value="${st.r}" onchange="updSet('${ex.id}',${i},'r',this.value)">
+                <input type="number" step="0.5" min="0" max="10" placeholder="2" value="${st.rir !== undefined ? st.rir : ''}" onchange="updSet('${ex.id}',${i},'rir',this.value)">
+                <button class="chk-btn ${st.d ? 'done' : ''}" onclick="updSet('${ex.id}',${i},'d',${!st.d})">✓</button>
+              </div>
+            `).join('')}
+            <div class="btn-row">
+              <button class="sm-btn" onclick="addSet('${ex.id}')">+ Set</button>
+              <button class="sm-btn" onclick="remSet('${ex.id}')">- Set</button>
+              <button class="sm-btn" onclick="toggleNote('${ex.id}')">${hasNote ? 'Hide Note' : '+ Note'}</button>
+            </div>
+          </div>
+        `;
+      });
+
+      html += `<button class="sec-btn" onclick="openModal()">+ Add Exercise to Session</button>`;
+      html += `
+        <div class="finish-box">
+          <div class="date-row">
+            <label for="logDateInp">Workout Date:</label>
+            <input type="date" id="logDateInp" value="${state.logDate}" onchange="state.logDate=this.value;save()" />
+          </div>
+          <button class="primary-btn" onclick="finishWorkout()">Finish & Save Workout</button>
+        </div>`;
+      app.innerHTML = html;
+    }
+
+    // Timer Logic
+    let tInt = null, tSec = 90;
+    function updTDisp() {
+      const m = String(Math.floor(tSec / 60)).padStart(2, '0');
+      const s = String(tSec % 60).padStart(2, '0');
+      document.getElementById('tDisp').textContent = `${m}:${s}`;
+    }
+    function startTimer(sec) {
+      clearInterval(tInt); tSec = sec; updTDisp();
+      tInt = setInterval(() => {
+        tSec--; updTDisp();
+        if (tSec <= 0) { clearInterval(tInt); document.getElementById('tDisp').textContent = 'DONE!'; }
+      }, 1000);
+    }
+    function stopTimer() { clearInterval(tInt); tSec = 90; updTDisp(); }
+    function openTimerModal() { document.getElementById('timerModal').classList.add('open'); }
+    function closeTimerModal() { document.getElementById('timerModal').classList.remove('open'); }
+    function startCustomTimer() {
+      const mins = Math.max(0, parseInt(document.getElementById('tmMin').value || '0', 10));
+      const secs = Math.max(0, parseInt(document.getElementById('tmSec').value || '0', 10));
+      const total = (mins * 60) + secs;
+      if (total > 0) { closeTimerModal(); startTimer(total); }
+    }
+
+    render();
+  </script>
+</body>
+</html>
